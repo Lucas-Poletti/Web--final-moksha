@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Moksha Libretas - Agendas, libretas y cuadernillos personalizados, hechos a medida.">
+    <title>Moksha Libretas | Tienda</title>
+    <meta name="claude:search" content="Prototipo de tienda online de libretas y agendas personalizadas. Tiene menú lateral con buscador y categorías, portada con promo, grillas de productos y una página por producto con galería de fotos, medidas y botón de pedido por WhatsApp. Estilo pastel rosa y durazno, con modo oscuro.">
+    <meta name="theme-color" content="#fdfbff" id="metaThemeColor">
+    <link rel="icon" type="image/png" href="img/favicon.png">
+    <link rel="apple-touch-icon" href="img/logo-icon.png">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Moksha Libretas">
+    <meta property="og:description" content="Agendas y libretas personalizadas, hechas a medida y con amor.">
+    <meta property="og:image" content="https://lucas-poletti.github.io/MOKSHA-PAG-WEB-2026/img/modelo-1.png">
+
+    <script>
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('mokshaTheme'); } catch (e) {}
+            if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,600&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <!-- Barra de promo (el texto se edita en script.js → PROMO_BAR) -->
+    <div class="promo-bar" id="promoBar"></div>
+
+    <header>
+        <div class="container nav-wrapper">
+            <div class="header-left">
+                <button class="menu-btn" onclick="openDrawer()" aria-label="Abrir menú">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                </button>
+                <a class="logo" href="#inicio" aria-label="Moksha Libretas, ir al inicio">
+                    <img src="img/logo-icon.png" alt="" class="logo-img" width="256" height="165">
+                    <span class="logo-text">MOKSHA LIBRETAS</span>
+                </a>
+            </div>
+            <nav>
+                <ul class="nav-menu" id="navMenu"></ul>
+            </nav>
+            <div class="header-actions">
+                <button class="theme-toggle search-toggle" onclick="openDrawer(true)" aria-label="Buscar" title="Buscar">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </button>
+                <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Cambiar a modo oscuro" title="Modo oscuro / claro">
+                    <svg class="icon-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    <svg class="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                </button>
+                <button class="cart-btn" onclick="toggleCart()" aria-label="Ver carrito">
+                    🛒
+                    <span class="cart-count" id="cartCount">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Menú lateral: buscador arriba, categorías abajo, después Nosotros / Contacto -->
+    <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+    <aside class="drawer" id="drawer" aria-label="Menú" aria-hidden="true">
+        <div class="drawer-head">
+            <img src="img/logo-icon.png" alt="" class="drawer-logo">
+            <button class="close-cart" onclick="closeDrawer()" aria-label="Cerrar menú">✕</button>
+        </div>
+        <form class="drawer-search" onsubmit="submitSearch(event)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="searchInput" placeholder="Buscar agendas, libretas..." autocomplete="off" aria-label="Buscar productos">
+        </form>
+        <p class="drawer-label">Categorías</p>
+        <ul class="drawer-cats" id="drawerCats"></ul>
+        <div class="drawer-divider"></div>
+        <ul class="drawer-links">
+            <li><a href="#inicio" onclick="closeDrawer()">🏠 Inicio</a></li>
+            <li><a href="#nosotros" onclick="closeDrawer()">💕 Nosotros</a></li>
+            <li><a href="#contacto" onclick="closeDrawer()">✉️ Contacto</a></li>
+            <li><a href="#preguntas" onclick="closeDrawer()">❓ Preguntas frecuentes</a></li>
+        </ul>
+        <div class="drawer-social">
+            <a href="https://www.instagram.com/mokshalibretas" target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a href="https://wa.me/541137831185" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        </div>
+    </aside>
+
+    <!-- Acá se dibuja cada "página": inicio, categoría, producto, búsqueda, etc. -->
+    <main id="app"></main>
+
+    <footer class="site-footer">
+        <div class="container footer-grid">
+            <div>
+                <img src="img/logo-icon.png" alt="" class="footer-logo">
+                <p class="footer-brand">MOKSHA LIBRETAS</p>
+                <p>Agendas y libretas personalizadas, hechas a medida.</p>
+            </div>
+            <div>
+                <h4>Categorías</h4>
+                <ul id="footerCats"></ul>
+            </div>
+            <div>
+                <h4>Ayuda</h4>
+                <ul>
+                    <li><a href="#nosotros">Nosotros</a></li>
+                    <li><a href="#contacto">Contacto</a></li>
+                    <li><a href="#preguntas">Preguntas frecuentes</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Contacto</h4>
+                <ul>
+                    <li><a href="https://wa.me/541137831185" target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
+                    <li><a href="mailto:mokshalibretas@gmail.com">mokshalibretas@gmail.com</a></li>
+                    <li><a href="https://www.instagram.com/mokshalibretas" target="_blank" rel="noopener noreferrer">Instagram</a></li>
+                </ul>
+            </div>
+        </div>
+        <p class="footer-copy">© <span id="footerYear">2026</span> Moksha Libretas. Todos los derechos reservados.</p>
+    </footer>
+
+    <!-- Carrito -->
+    <div class="modal-overlay" id="cartModal">
+        <div class="cart-sidebar">
+            <div class="cart-header">
+                <h3>🛒 Tu Carrito</h3>
+                <button class="close-cart" onclick="toggleCart()" aria-label="Cerrar carrito">✕</button>
+            </div>
+            <div class="cart-items" id="cartItems"></div>
+            <div class="cart-footer">
+                <div class="cart-total">
+                    <span>Total estimado:</span>
+                    <span id="cartTotal">$0</span>
+                </div>
+                <button class="checkout-btn" onclick="openCheckout()">Pedir por WhatsApp</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="checkout-modal" id="checkoutModal">
+        <div class="checkout-box">
+            <div class="checkout-header">
+                <h2>📝 Datos del Pedido</h2>
+                <button class="close-cart" onclick="closeCheckout()" aria-label="Cerrar">✕</button>
+            </div>
+            <form id="checkoutForm" onsubmit="processCheckout(event)">
+                <div class="form-group" id="checkoutNameGroup">
+                    <label for="checkoutName">Nombre Completo *</label>
+                    <input type="text" id="checkoutName" placeholder="Tu nombre" autocomplete="name">
+                    <span class="form-error">Por favor ingresá tu nombre</span>
+                </div>
+                <div class="checkout-summary-box">
+                    <h4>Resumen</h4>
+                    <div id="checkoutSummary"></div>
+                </div>
+                <button type="submit" class="checkout-btn">Enviar pedido al WhatsApp</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="checkout-modal" id="successModal">
+        <div class="checkout-box">
+            <div class="success-content">
+                <div class="success-icon">✓</div>
+                <h2>¡Redirigiendo a WhatsApp!</h2>
+                <p>Tu pedido ya está listo en el chat. Solo tenés que tocar "Enviar" en WhatsApp.</p>
+                <button class="btn btn-outline" style="margin-top: 20px;" onclick="closeSuccess()">Seguir mirando</button>
+            </div>
+        </div>
+    </div>
+
+    <a href="https://wa.me/541137831185?text=Hola!%20Vengo%20de%20la%20p%C3%A1gina%20web%20y%20quiero%20hacer%20una%20consulta."
+       class="whatsapp-float" target="_blank" rel="noopener noreferrer" aria-label="Contactanos por WhatsApp">
+        <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="currentColor" viewBox="0 0 16 16">
+          <path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c-.003 1.396.366 2.76 1.062 3.966L.004 16l4.237-1.112a7.850 7.850 0 0 0 3.753.954h.004c4.368 0 7.926-3.558 7.93-7.93A7.900 7.900 0 0 0 13.6 2.326zM7.994 14.521a6.600 6.600 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.560 6.560 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.560 6.560 0 0 1 4.660 1.931 6.560 6.560 0 0 1 1.928 4.660c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.004-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/>
+        </svg>
+    </a>
+
+    <div class="notification" id="notification">
+        <span id="notificationIcon">✓</span>
+        <span id="notificationMessage">Producto agregado al carrito</span>
+    </div>
+
+    <div id="productLightbox" class="product-lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Vista ampliada">
+        <div class="product-lightbox-backdrop" id="productLightboxBackdrop"></div>
+        <button type="button" class="product-lightbox-close" id="productLightboxClose" aria-label="Cerrar">✕</button>
+        <button type="button" class="product-lightbox-nav product-lightbox-prev" id="productLightboxPrev" aria-label="Imagen anterior">‹</button>
+        <button type="button" class="product-lightbox-nav product-lightbox-next" id="productLightboxNext" aria-label="Imagen siguiente">›</button>
+        <figure class="product-lightbox-figure">
+            <img id="productLightboxImg" src="" alt="">
+            <figcaption class="product-lightbox-caption" id="productLightboxCaption"></figcaption>
+        </figure>
+    </div>
+</body>
+</html>
