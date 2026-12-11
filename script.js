@@ -7,6 +7,27 @@
 const WHATSAPP_NUMBER = "541137831185";
 const CONTACT_EMAIL = "mokshalibretas@gmail.com";
 
+// ---------- PAGO POR TRANSFERENCIA ----------
+// Datos que ve la persona al terminar la compra y que le llegan por mail. COMPLETAR con los datos reales.
+const PAYMENT = {
+    alias: "maiitaliano.bna",
+    cbu: "0110047130004708801601",
+    titular: "ITALIANO MAILEN AGOSTINA",
+    banco: "Banco Nación · CA $ 00640470880160",
+    plazoHoras: 48
+};
+
+// Dirección del "script de Google" que guarda los pedidos y manda los mails automáticos.
+// Mientras esté vacía, la página funciona en MODO PRUEBA: muestra todo pero no manda mails ni guarda nada.
+// Cómo conseguirla: ver el archivo "google-apps-script.gs".
+const ORDER_ENDPOINT = "https://script.google.com/macros/s/AKfycbxoqMRpLA8eEhhv41PYJM3iDLNxEG0eDFYaaUPbyAGoiN9k5jQ1ZRWLMIIzt_-DlGmx2Q/exec";
+
+// Formas de entrega (sin precios: el costo se coordina después)
+const DELIVERY_OPTIONS = [
+    { id: "retiro", label: "Retiro en persona", detail: "Coordinamos día y lugar por mail o WhatsApp." },
+    { id: "envio", label: "Envío a domicilio", detail: "El costo del envío se coordina según tu zona." }
+];
+
 // Texto de la barrita de arriba de todo. Podés poner varias frases: van rotando.
 const PROMO_BAR = [
     "✨ Interior a elección sin costo extra: lisas, rayadas, cuadriculadas o punteadas",
@@ -283,10 +304,12 @@ function route() {
     else if (page === "nosotros") { app.innerHTML = viewAbout(); active = ""; }
     else if (page === "contacto") { app.innerHTML = viewContact(); active = ""; }
     else if (page === "preguntas") { app.innerHTML = viewFaq(); active = ""; }
+    else if (page === "finalizar") { app.innerHTML = cart.length ? viewCheckout() : viewEmptyCheckout(); active = ""; }
+    else if (page === "pedido-confirmado" && lastOrder) { app.innerHTML = viewOrderDone(lastOrder); active = ""; }
     else { app.innerHTML = viewNotFound(); active = ""; }
 
     document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("active", a.dataset.nav === active));
-    const t = { "": "Inicio", categoria: catById(param)?.name, producto: byId(param)?.name, buscar: "Buscar", nosotros: "Nosotros", contacto: "Contacto", preguntas: "Preguntas frecuentes", categorias: "Categorías" }[page];
+    const t = { "": "Inicio", categoria: catById(param)?.name, producto: byId(param)?.name, buscar: "Buscar", nosotros: "Nosotros", contacto: "Contacto", preguntas: "Preguntas frecuentes", categorias: "Categorías", finalizar: "Finalizar compra", "pedido-confirmado": "Pedido confirmado" }[page];
     document.title = `${t || "Moksha"} | Moksha Libretas`;
     window.scrollTo(0, 0);
 }
@@ -373,7 +396,10 @@ function viewHome() {
                 </div>
             </div>
         </div>`).join("")}
-        ${HERO_SLIDES.length > 1 ? `<div class="hero-dots">${HERO_SLIDES.map((_, i) => `<button class="${i === 0 ? "active" : ""}" onclick="goSlide(${i})" aria-label="Ir a la diapositiva ${i + 1}"></button>`).join("")}</div>` : ""}
+        ${HERO_SLIDES.length > 1 ? `
+        <button class="hero-arrow hero-arrow-prev" onclick="stepSlide(-1)" aria-label="Diapositiva anterior">‹</button>
+        <button class="hero-arrow hero-arrow-next" onclick="stepSlide(1)" aria-label="Diapositiva siguiente">›</button>
+        <div class="hero-dots">${HERO_SLIDES.map((_, i) => `<button class="${i === 0 ? "active" : ""}" onclick="goSlide(${i})" aria-label="Ir a la diapositiva ${i + 1}"></button>`).join("")}</div>` : ""}
     </section>
 
     <!-- Accesos rápidos a las categorías (reemplaza las tarjetas grandes) -->
@@ -419,9 +445,30 @@ function goSlide(i) {
         const cur = [...document.querySelectorAll(".hero-slide")].findIndex(s => s.classList.contains("active"));
         if (cur < 0) return clearInterval(heroTimer);
         goSlide((cur + 1) % HERO_SLIDES.length);
-    }, 7000);
+    }, 6000);
 }
-function initHeroSlider() { if (HERO_SLIDES.length > 1) goSlide(0); }
+function stepSlide(d) {
+    const cur = [...document.querySelectorAll(".hero-slide")].findIndex(s => s.classList.contains("active"));
+    const n = HERO_SLIDES.length;
+    goSlide(((cur + d) % n + n) % n);
+}
+function initHeroSlider() {
+    if (HERO_SLIDES.length < 2) return;
+    goSlide(0);
+    const hero = document.getElementById("hero");
+    // se frena mientras el mouse está encima, para poder leer
+    hero.addEventListener("mouseenter", () => clearInterval(heroTimer));
+    hero.addEventListener("mouseleave", () => stepSlide(0));
+    // deslizar con el dedo en el celular
+    let x0 = null;
+    hero.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true });
+    hero.addEventListener("touchend", e => {
+        if (x0 === null) return;
+        const dx = e.changedTouches[0].clientX - x0;
+        if (Math.abs(dx) > 50) stepSlide(dx < 0 ? 1 : -1);
+        x0 = null;
+    });
+}
 
 // ---------- TODAS LAS CATEGORÍAS ----------
 function viewAllCategories() {
@@ -815,6 +862,12 @@ function toggleCart() {
 function closeCart() { if (document.getElementById("cartModal").classList.contains("active")) toggleCart(); }
 
 // ==================== PEDIDO POR WHATSAPP ====================
+function goToCheckout() {
+    if (!cart.length) return showNotification("Tu carrito está vacío", "error");
+    closeCart();
+    location.hash = "#finalizar";
+}
+
 function openCheckout() {
     if (!cart.length) return showNotification("Tu carrito está vacío", "error");
     toggleCart();
@@ -903,3 +956,269 @@ document.addEventListener("keydown", e => {
         document.body.style.overflow = "";
     });
 });
+
+
+// =====================================================================
+//  FINALIZAR COMPRA (transferencia / Mercado Pago / WhatsApp)
+// =====================================================================
+let lastOrder = null;
+
+function cartTotal() { return cart.reduce((t, i) => t + i.price * i.quantity, 0); }
+
+function viewEmptyCheckout() {
+    return `<section class="shop-section page-top"><div class="container"><div class="empty-state"><div class="empty-icon">🛒</div><h3>Tu carrito está vacío</h3><p>Agregá algún producto para finalizar la compra.</p><a href="#categorias" class="btn btn-primary">Ver productos</a></div></div></section>`;
+}
+
+function viewCheckout() {
+    const demo = !ORDER_ENDPOINT ? `<div class="demo-note">🧪 <strong>Modo prueba:</strong> podés completar todo para ver cómo funciona. No se guarda el pedido ni se manda ningún mail hasta que se conecte el script de Google.</div>` : "";
+    return `
+    <section class="shop-section page-top">
+        <div class="container">
+            ${breadcrumb([{ label: "Inicio", href: "#inicio" }, { label: "Finalizar compra" }])}
+            <h1 class="page-title">Finalizar compra</h1>
+            ${demo}
+            <div class="co-grid">
+                <form class="co-form" id="orderForm" onsubmit="submitOrder(event)" novalidate>
+                    <div class="co-step">
+                        <h2><span>1</span> Tus datos</h2>
+                        <div class="co-row">
+                            <div class="form-group" id="fgName"><label for="coName">Nombre y apellido *</label><input id="coName" autocomplete="name"><span class="form-error">Completá tu nombre</span></div>
+                            <div class="form-group" id="fgPhone"><label for="coPhone">Teléfono / WhatsApp *</label><input id="coPhone" type="tel" autocomplete="tel" placeholder="11 2345 6789"><span class="form-error">Completá tu teléfono</span></div>
+                        </div>
+                        <div class="form-group" id="fgEmail"><label for="coEmail">Email *</label><input id="coEmail" type="email" autocomplete="email" placeholder="tu@email.com"><span class="form-error">Necesitamos un email válido: ahí te llegan los datos del pago</span></div>
+                    </div>
+
+                    <div class="co-step">
+                        <h2><span>2</span> Entrega</h2>
+                        <div class="co-options">
+                            ${DELIVERY_OPTIONS.map((d, i) => `
+                            <label class="co-option">
+                                <input type="radio" name="delivery" value="${d.id}" ${i === 0 ? "checked" : ""} onchange="toggleAddress()">
+                                <span><strong>${esc(d.label)}</strong><small>${esc(d.detail)}</small></span>
+                            </label>`).join("")}
+                        </div>
+                        <div class="form-group co-address" id="fgAddress" hidden><label for="coAddress">Dirección, localidad y código postal *</label><input id="coAddress" autocomplete="street-address"><span class="form-error">Completá la dirección de envío</span></div>
+                    </div>
+
+                    <div class="co-step">
+                        <h2><span>3</span> Forma de pago</h2>
+                        <div class="co-options">
+                            <label class="co-option">
+                                <input type="radio" name="payment" value="transferencia" checked>
+                                <span><strong>🏦 Transferencia bancaria</strong><small>Confirmás ahora y tenés ${PAYMENT.plazoHoras} horas para transferir. Te mandamos los datos por mail.</small></span>
+                            </label>
+                            <label class="co-option is-disabled">
+                                <input type="radio" name="payment" value="mercadopago" disabled>
+                                <span><strong>💳 Mercado Pago</strong><small>Próximamente.</small></span>
+                            </label>
+                            <label class="co-option">
+                                <input type="radio" name="payment" value="whatsapp">
+                                <span><strong>💬 Coordinar por WhatsApp</strong><small>Te abrimos el chat con el pedido ya escrito.</small></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group"><label for="coNotes">Comentarios (opcional)</label><textarea id="coNotes" placeholder="Ej: nombre para la tapa, colores, tipo de hojas..."></textarea></div>
+
+                    <button type="submit" class="btn btn-primary co-submit" id="coSubmit">Confirmar pedido</button>
+                    <p class="co-fine">Al confirmar, el pedido queda reservado a tu nombre por ${PAYMENT.plazoHoras} horas.</p>
+                </form>
+
+                <aside class="co-summary">
+                    <h3>Tu pedido</h3>
+                    ${cart.map(it => `
+                    <div class="co-item">
+                        <img src="${it.image}" alt="">
+                        <div><strong>${esc(it.name)}</strong><small>Cantidad: ${it.quantity}</small></div>
+                        <span>${money(it.price * it.quantity)}</span>
+                    </div>`).join("")}
+                    <div class="co-line"><span>Subtotal</span><span>${money(cartTotal())}</span></div>
+                    <div class="co-line"><span>Envío</span><span>A coordinar</span></div>
+                    <div class="co-line co-total"><span>Total</span><span>${money(cartTotal())}</span></div>
+                    <a href="#categorias" class="co-back">← Seguir comprando</a>
+                </aside>
+            </div>
+        </div>
+    </section>`;
+}
+
+// Saca el cartel rojo apenas la persona corrige el campo
+document.addEventListener("input", e => {
+    const g = e.target.closest && e.target.closest(".form-group.error");
+    if (g) g.classList.remove("error");
+});
+
+function toggleAddress() {
+    const envio = document.querySelector('input[name="delivery"]:checked').value === "envio";
+    document.getElementById("fgAddress").hidden = !envio;
+}
+
+function newOrderId() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    return `MK-${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+
+async function submitOrder(e) {
+    e.preventDefault();
+    const val = id => document.getElementById(id).value.trim();
+    const fields = { name: val("coName"), phone: val("coPhone"), email: val("coEmail"), address: val("coAddress"), notes: val("coNotes") };
+    const delivery = document.querySelector('input[name="delivery"]:checked').value;
+    const payment = document.querySelector('input[name="payment"]:checked').value;
+
+    document.querySelectorAll("#orderForm .form-group").forEach(g => g.classList.remove("error"));
+    const bad = [];
+    if (!fields.name) bad.push("fgName");
+    if (!fields.phone) bad.push("fgPhone");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) bad.push("fgEmail");
+    if (delivery === "envio" && !fields.address) bad.push("fgAddress");
+    if (bad.length) {
+        bad.forEach(id => document.getElementById(id).classList.add("error"));
+        document.getElementById(bad[0]).scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+    }
+
+    if (payment === "whatsapp") return sendWhatsAppOrder(fields, delivery);
+
+    const order = {
+        id: newOrderId(),
+        createdAt: new Date().toISOString(),
+        customer: { name: fields.name, email: fields.email, phone: fields.phone },
+        delivery: { type: delivery, label: DELIVERY_OPTIONS.find(d => d.id === delivery).label, address: delivery === "envio" ? fields.address : "" },
+        payment: "Transferencia bancaria",
+        notes: fields.notes,
+        items: cart.map(it => ({ id: it.id, name: it.name, quantity: it.quantity, price: it.price })),
+        total: cartTotal(),
+        demo: !ORDER_ENDPOINT
+    };
+
+    const btn = document.getElementById("coSubmit");
+    btn.disabled = true;
+    btn.textContent = "Confirmando...";
+
+    if (ORDER_ENDPOINT) {
+        try {
+            // text/plain para que Google Apps Script lo acepte sin pasos extra
+            const res = await fetch(ORDER_ENDPOINT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(order) });
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error || "No se pudo registrar el pedido");
+        } catch (err) {
+            btn.disabled = false;
+            btn.textContent = "Confirmar pedido";
+            showNotification(String(err.message || err).includes("stock") ? err.message : "No pudimos registrar el pedido. Probá de nuevo o escribinos por WhatsApp.", "error");
+            return;
+        }
+    }
+
+    lastOrder = order;
+    cart = []; saveCart(); renderCart(); updateCartCount();
+    location.hash = "#pedido-confirmado";
+}
+
+function sendWhatsAppOrder(fields, delivery) {
+    const lines = cart.map(it => `• ${it.quantity}x ${it.name} (${money(it.price * it.quantity)})`).join("\n");
+    const entrega = DELIVERY_OPTIONS.find(d => d.id === delivery).label + (delivery === "envio" ? `: ${fields.address}` : "");
+    const msg = `Hola! Soy ${fields.name}.\n\nQuiero hacer este pedido:\n\n${lines}\n\n*Total: ${money(cartTotal())}*\nEntrega: ${entrega}${fields.notes ? `\nComentarios: ${fields.notes}` : ""}\n\n¡Gracias!`;
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+    const win = window.open(url, "_blank");
+    if (!win) window.location.href = url;
+    cart = []; saveCart(); renderCart(); updateCartCount();
+    document.getElementById("successModal").classList.add("active");
+}
+
+function orderDeadline(order) {
+    const d = new Date(new Date(order.createdAt).getTime() + PAYMENT.plazoHoras * 3600 * 1000);
+    return d.toLocaleString("es-AR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+}
+
+function copyText(text, label) {
+    const ok = () => showNotification(`${label} copiado`, "success");
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => showNotification("No se pudo copiar, copialo a mano", "error"));
+}
+
+function viewOrderDone(o) {
+    const firstName = esc(o.customer.name.split(" ")[0]);
+    const proofMail = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Comprobante pedido " + o.id)}&body=${encodeURIComponent("Hola! Adjunto el comprobante de transferencia del pedido " + o.id + ".\n\n" + o.customer.name)}`;
+    const proofWa = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hola! Te mando el comprobante del pedido " + o.id)}`;
+    const items = o.items.map(it => `<div class="summary-row"><span>${esc(it.name)} (x${it.quantity})</span><strong>${money(it.price * it.quantity)}</strong></div>`).join("");
+    return `
+    <section class="shop-section page-top">
+        <div class="container narrow">
+            <div class="done-head">
+                <div class="success-icon">✓</div>
+                <h1 class="page-title">¡Gracias por tu compra, ${firstName}!</h1>
+                <p class="shop-sub">Tu pedido <strong>${o.id}</strong> quedó reservado. ${o.demo ? "" : `Te mandamos todos los datos a <strong>${esc(o.customer.email)}</strong>.`}</p>
+            </div>
+            ${o.demo ? `<div class="demo-note">🧪 <strong>Modo prueba:</strong> este pedido no se guardó y no se mandó ningún mail. Abajo podés ver cómo sería el mail que le llega a la clienta.</div>` : ""}
+
+            <div class="pay-box">
+                <h2>Para completar la compra</h2>
+                <ol class="pay-steps">
+                    <li>Transferí <strong>${money(o.total)}</strong> antes del <strong>${orderDeadline(o)}</strong> (${PAYMENT.plazoHoras} horas).</li>
+                    <li>Mandanos el comprobante indicando el número de pedido <strong>${o.id}</strong>.</li>
+                    <li>Apenas lo recibimos, empezamos a armar tu pedido 💕</li>
+                </ol>
+                <div class="pay-data">
+                    <div><span>Alias</span><strong>${esc(PAYMENT.alias)}</strong><button type="button" onclick="copyText('${esc(PAYMENT.alias)}', 'Alias')">Copiar</button></div>
+                    <div><span>CBU / CVU</span><strong>${esc(PAYMENT.cbu)}</strong><button type="button" onclick="copyText('${esc(PAYMENT.cbu)}', 'CBU')">Copiar</button></div>
+                    <div><span>Titular</span><strong>${esc(PAYMENT.titular)}</strong></div>
+                    <div><span>Banco</span><strong>${esc(PAYMENT.banco)}</strong></div>
+                    <div><span>Monto</span><strong>${money(o.total)}</strong><button type="button" onclick="copyText('${o.total}', 'Monto')">Copiar</button></div>
+                </div>
+                <div class="pay-actions">
+                    <a class="btn btn-primary" href="${proofMail}">📧 Enviar comprobante</a>
+                    <a class="btn btn-ghost" href="${proofWa}" target="_blank" rel="noopener noreferrer">💬 Por WhatsApp</a>
+                </div>
+                <p class="co-fine">Si no recibimos el pago en ${PAYMENT.plazoHoras} horas, el pedido se cancela automáticamente.</p>
+            </div>
+
+            <details class="pd-block faq" open>
+                <summary>Resumen del pedido</summary>
+                <div style="margin-top: 12px">${items}
+                <div class="summary-row summary-total"><span>Total</span><span>${money(o.total)}</span></div>
+                <p class="co-fine" style="text-align:left">Entrega: ${esc(o.delivery.label)}${o.delivery.address ? " — " + esc(o.delivery.address) : ""}</p></div>
+            </details>
+
+            ${o.demo ? `
+            <h2 class="shop-title mail-title">Así le llega el mail a la clienta</h2>
+            <div class="mail-preview">
+                <div class="mail-meta">
+                    <div><span>De:</span> Moksha Libretas &lt;${CONTACT_EMAIL}&gt;</div>
+                    <div><span>Para:</span> ${esc(o.customer.email)}</div>
+                    <div><span>Asunto:</span> ¡Gracias por tu compra! Pedido ${o.id}</div>
+                </div>
+                <div class="mail-body">${orderEmailHtml(o)}</div>
+            </div>` : ""}
+
+            <div style="text-align:center; margin-top: 30px"><a href="#inicio" class="btn btn-ghost">Volver a la tienda</a></div>
+        </div>
+    </section>`;
+}
+
+// Mismo diseño que usa el script de Google para el mail real (google-apps-script.gs)
+function orderEmailHtml(o) {
+    const rows = o.items.map(it => `<tr><td style="padding:6px 0">${esc(it.name)} x${it.quantity}</td><td style="padding:6px 0;text-align:right">${money(it.price * it.quantity)}</td></tr>`).join("");
+    return `
+    <div style="font-family:Arial,sans-serif;color:#2d2d2d;max-width:520px;margin:0 auto">
+        <div style="background:linear-gradient(90deg,#ff7dab,#ffb45e);color:#fff;padding:18px 22px;border-radius:12px 12px 0 0">
+            <div style="font-size:20px;font-weight:bold">¡Gracias por tu compra! 💕</div>
+            <div style="opacity:.9">Pedido ${o.id}</div>
+        </div>
+        <div style="border:1px solid #eee;border-top:none;padding:20px 22px;border-radius:0 0 12px 12px;background:#fff">
+            <p>Hola ${esc(o.customer.name.split(" ")[0])}, tu pedido quedó reservado.</p>
+            <p>Tenés <b>${PAYMENT.plazoHoras} horas</b> para transferir <b>${money(o.total)}</b> a:</p>
+            <table style="width:100%;background:#fff5fa;border-radius:8px;padding:10px;font-size:14px">
+                <tr><td>Alias</td><td><b>${esc(PAYMENT.alias)}</b></td></tr>
+                <tr><td>CBU / CVU</td><td><b>${esc(PAYMENT.cbu)}</b></td></tr>
+                <tr><td>Titular</td><td><b>${esc(PAYMENT.titular)}</b></td></tr>
+                <tr><td>Banco</td><td><b>${esc(PAYMENT.banco)}</b></td></tr>
+            </table>
+            <p>Cuando hagas el pago, <b>respondé este mail con el comprobante</b> (o mandalo por WhatsApp) indicando el número de pedido.</p>
+            <table style="width:100%;font-size:14px;border-top:1px solid #eee;margin-top:10px">${rows}
+                <tr><td style="padding-top:8px;border-top:1px dashed #ddd"><b>Total</b></td><td style="padding-top:8px;border-top:1px dashed #ddd;text-align:right"><b>${money(o.total)}</b></td></tr>
+            </table>
+            <p style="color:#777;font-size:13px">Si no recibimos el pago en ${PAYMENT.plazoHoras} horas, el pedido se cancela.</p>
+            <p>¡Gracias por elegirnos!<br>Moksha Libretas</p>
+        </div>
+    </div>`;
+}
